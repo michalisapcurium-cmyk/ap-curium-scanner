@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AP CURIUM Scanner</title>
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f4f7;
+      text-align: center;
+      padding: 20px;
+    }
+    .container {
+      max-width: 450px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 16px;
+    }
+    h2 { color: #173b65; }
+    video {
+      width: 100%;
+      background: black;
+      border-radius: 12px;
+    }
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 17px;
+      font-weight: bold;
+    }
+    #start { background: #173b65; color: white; }
+    #stop { background: #ddd; }
+    #status { font-weight: bold; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>AP CURIUM</h2>
+    <p>Σύστημα Αποθήκης</p>
+    <video id="video" playsinline></video>
+    <button id="start" onclick="startScanner()">ΕΝΑΡΞΗ ΣΑΡΩΣΗΣ</button>
+    <button id="stop" onclick="stopScanner()">ΔΙΑΚΟΠΗ</button>
+    <p id="status">Πάτησε Έναρξη Σάρωσης</p>
+  </div>
+
+  <script>
+    let reader = null;
+    let controls = null;
+
+    async function startScanner() {
+      try {
+        if (!window.ZXing) throw new Error("Δεν φορτώθηκε η βιβλιοθήκη.");
+
+        reader = new ZXing.BrowserMultiFormatReader();
+
+        document.getElementById("status").innerText =
+          "Ενεργοποίηση κάμερας...";
+
+        controls = await reader.decodeFromVideoDevice(
+          undefined,
+          "video",
+          (result, error) => {
+            if (result) {
+              document.getElementById("status").innerText =
+                "Barcode: " + result.getText();
+            }
+          }
+        );
+
+        document.getElementById("status").innerText =
+          "Η κάμερα λειτουργεί. Σκάναρε ένα προϊόν.";
+      } catch (error) {
+        document.getElementById("status").innerText =
+          "Σφάλμα: " + error.message;
+      }
+    }
+
+    function stopScanner() {
+      if (controls) {
+        controls.stop();
+        controls = null;
+      }
+      document.getElementById("status").innerText =
+        "Η σάρωση σταμάτησε.";
+    }
+  </script>
+</body>
+</html>
