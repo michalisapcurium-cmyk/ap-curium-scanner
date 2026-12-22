@@ -194,6 +194,15 @@
   }
 async function testConnection() {
   try {
+    pin = document.getElementById("pin").value.trim();
+    alert("Το PIN που διαβάστηκε έχει " + pin.length + " ψηφία.");
+
+    if (!pin) {
+      document.getElementById("status").innerText =
+        "Πληκτρολόγησε το PIN.";
+      return;
+    }
+
     document.getElementById("status").innerText =
       "Έλεγχος σύνδεσης...";
 
