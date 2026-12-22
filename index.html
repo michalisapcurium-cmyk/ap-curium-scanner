@@ -168,30 +168,32 @@
   let currentBarcode = "";
   let currentProduct = null;
 
- async function sendScan(barcode, quantity, test = false) {
-    const response = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        barcode: barcode,
-        quantity: quantity,
-        pin: pin,
-        test: test
-      })
-    });
+async function sendScan(barcode, quantity, test = false) {
+  const pinToSend = document.getElementById("pin").value.trim();
 
-    const result = await response.json();
+  const response = await fetch(WORKER_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      barcode: barcode,
+      quantity: quantity,
+      pin: pinToSend,
+      test: test
+    })
+  });
 
-    if (!response.ok || !result.success) {
-      throw new Error(
-        result.message || result.error || "Αποτυχία σύνδεσης."
-      );
-    }
+  const result = await response.json();
 
-    return result;
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.message || result.error || "Αποτυχία σύνδεσης."
+    );
   }
+
+  return result;
+}
 async function testConnection() {
   try {
     pin = document.getElementById("pin").value.trim();
