@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="el">
 <head>
@@ -14,7 +13,7 @@
       font-family: Arial, sans-serif;
       background: #f2f4f7;
       text-align: center;
-      padding: 20px;
+      padding: 15px;
     }
 
     .container {
@@ -25,14 +24,23 @@
       border-radius: 16px;
     }
 
-    h2 {
-      color: #173b65;
+    h2 { color: #173b65; }
+
+    input {
+      width: 90%;
+      padding: 14px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 9px;
+      font-size: 18px;
+      box-sizing: border-box;
     }
 
     video {
       width: 100%;
       background: black;
       border-radius: 12px;
+      margin-top: 12px;
     }
 
     button {
@@ -41,17 +49,24 @@
       margin-top: 12px;
       border: 0;
       border-radius: 10px;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: bold;
+      cursor: pointer;
     }
 
-    #start {
+    #start, #extraButton {
       background: #173b65;
       color: white;
     }
 
     #stop {
       background: #ddd;
+      color: #222;
+    }
+
+    #newScan {
+      background: #e9edf2;
+      color: #173b65;
     }
 
     #status {
@@ -59,91 +74,332 @@
       margin-top: 18px;
       overflow-wrap: anywhere;
     }
+
+    #result {
+      display: none;
+      margin-top: 18px;
+      padding: 15px;
+      background: #eef5fb;
+      border-radius: 12px;
+      text-align: left;
+    }
+
+    #remaining {
+      color: #173b65;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .hidden { display: none; }
   </style>
 </head>
 
 <body>
-  <div class="container">
-    <h2>AP CURIUM</h2>
-    <p>Σύστημα Αποθήκης</p>
+<div class="container">
 
-    <video id="video" playsinline></video>
+  <h2>AP CURIUM</h2>
+  <p>ΣΥΣΤΗΜΑ ΑΠΟΘΗΚΗΣ</p>
 
+  <div id="login">
+    <p>Εισαγωγή PIN</p>
+    <input
+      id="pin"
+      type="password"
+      inputmode="numeric"
+      placeholder="PIN"
+    >
     <button id="start" onclick="startScanner()">
       ΕΝΑΡΞΗ ΣΑΡΩΣΗΣ
     </button>
+  </div>
+
+  <div id="scanner" class="hidden">
+    <video id="video" playsinline></video>
 
     <button id="stop" onclick="stopScanner()">
       ΔΙΑΚΟΠΗ
     </button>
-
-    <p id="status">Πάτησε Έναρξη Σάρωσης</p>
   </div>
 
-  <script>
-    let reader = null;
-    let controls = null;
-    let lastScanned = "";
+  <p id="status">Πληκτρολόγησε το PIN για να ξεκινήσεις.</p>
 
-    async function startScanner() {
-      try {
-        if (!window.ZXing) {
-          throw new Error("Δεν φορτώθηκε η βιβλιοθήκη.");
-        }
+  <div id="result">
+    <h3 id="description"></h3>
+    <p>Barcode: <span id="barcode"></span></p>
+    <p>Αφαιρέθηκε: 1 τεμάχιο</p>
+    <p>Υπόλοιπο αποθέματος:</p>
+    <div id="remaining"></div>
 
-        const hints = new Map();
+    <hr>
 
-        hints.set(
-          ZXing.DecodeHintType.POSSIBLE_FORMATS,
-          [ZXing.BarcodeFormat.EAN_13]
-        );
+    <h3>ΠΟΛΛΑΠΛΗ ΑΦΑΙΡΕΣΗ</h3>
 
-        reader = new ZXing.BrowserMultiFormatReader(hints, 300);
+    <input
+      id="extraQuantity"
+      type="number"
+      min="1"
+      step="1"
+      value="1"
+      placeholder="Επιπλέον ποσότητα"
+    >
 
-        document.getElementById("status").innerText =
-          "Ενεργοποίηση κάμερας...";
+    <button id="extraButton" onclick="removeExtra()">
+      ΕΠΙΠΛΕΟΝ ΑΦΑΙΡΕΣΗ
+    </button>
 
-        controls = await reader.decodeFromVideoDevice(
-          undefined,
-          "video",
-          (result, error) => {
-            if (result) {
-              const barcode = result.getText();
+    <button id="newScan" onclick="newScan()">
+      ΝΕΑ ΣΑΡΩΣΗ
+    </button>
+  </div>
 
-              if (barcode !== lastScanned) {
-                lastScanned = barcode;
+</div>
 
-                document.getElementById("status").innerText =
-                  "Barcode: " + barcode;
-              }
-            }
-          }
-        );
+<script>
+  const WORKER_URL =
+    "https://holy-art-e0d3.michalisapcurium.workers.dev/";
 
-        document.getElementById("status").innerText =
-          "Η κάμερα λειτουργεί. Σκάναρε ένα προϊόν.";
+  let reader = null;
+  let controls = null;
+  let pin = "";
+  let processing = false;
+  let currentBarcode = "";
+  let currentProduct = null;
 
-      } catch (error) {
-        document.getElementById("status").innerText =
-          "Σφάλμα: " + error.message;
-      }
+  async function sendScan(barcode, quantity) {
+    const response = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        barcode: barcode,
+        quantity: quantity,
+        pin: pin
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.message || result.error || "Αποτυχία σύνδεσης."
+      );
     }
 
-    function stopScanner() {
-      if (controls) {
-        controls.stop();
-        controls = null;
-      }
+    return result;
+  }
 
-      if (reader) {
-        reader.reset();
-      }
+  async function startScanner() {
+    pin = document.getElementById("pin").value.trim();
 
-      lastScanned = "";
+    if (!pin) {
+      document.getElementById("status").innerText =
+        "Πληκτρολόγησε το PIN.";
+      return;
+    }
+
+    if (!window.ZXing) {
+      document.getElementById("status").innerText =
+        "Δεν φορτώθηκε η βιβλιοθήκη scanner.";
+      return;
+    }
+
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("scanner").classList.remove("hidden");
+
+    try {
+      const hints = new Map();
+
+      hints.set(
+        ZXing.DecodeHintType.POSSIBLE_FORMATS,
+        [ZXing.BarcodeFormat.EAN_13]
+      );
+
+      reader = new ZXing.BrowserMultiFormatReader(hints, 300);
 
       document.getElementById("status").innerText =
-        "Η σάρωση σταμάτησε.";
+        "Ενεργοποίηση κάμερας...";
+
+      controls = await reader.decodeFromVideoDevice(
+        undefined,
+        "video",
+        async (result) => {
+          if (result && !processing) {
+            processing = true;
+            currentBarcode = result.getText();
+
+            if (controls) controls.stop();
+
+            document.getElementById("status").innerText =
+              "Αναγνώριση προϊόντος και αφαίρεση...";
+
+            try {
+              const data = await sendScan(currentBarcode, 1);
+
+              currentProduct = data;
+
+              document.getElementById("description").innerText =
+                data.description;
+
+              document.getElementById("barcode").innerText =
+                currentBarcode;
+
+              document.getElementById("remaining").innerText =
+                data.remaining;
+
+              document.getElementById("result").style.display =
+                "block";
+
+              document.getElementById("status").innerText =
+                "ΕΠΙΤΥΧΗΣ ΑΦΑΙΡΕΣΗ!";
+
+            } catch (error) {
+              document.getElementById("status").innerText =
+                "ΣΦΑΛΜΑ: " + error.message;
+
+              document.getElementById("result").style.display =
+                "none";
+
+              document.getElementById("scanner").classList.add("hidden");
+              document.getElementById("login").classList.remove("hidden");
+              pin = "";
+              document.getElementById("pin").value = "";
+              processing = false;
+            }
+          }
+        }
+      );
+
+      document.getElementById("status").innerText =
+        "Σκάναρε ένα προϊόν.";
+
+    } catch (error) {
+      document.getElementById("status").innerText =
+        "Σφάλμα κάμερας: " + error.message;
+
+      document.getElementById("scanner").classList.add("hidden");
+      document.getElementById("login").classList.remove("hidden");
     }
-  </script>
+  }
+
+  async function removeExtra() {
+    if (!currentBarcode || !currentProduct) return;
+
+    const quantity = Number(
+      document.getElementById("extraQuantity").value
+    );
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      alert("Βάλε έγκυρη ποσότητα.");
+      return;
+    }
+
+    const button = document.getElementById("extraButton");
+    button.disabled = true;
+    button.innerText = "ΑΦΑΙΡΕΣΗ...";
+
+    try {
+      const data = await sendScan(currentBarcode, quantity);
+
+      currentProduct = data;
+
+      document.getElementById("remaining").innerText =
+        data.remaining;
+
+      document.getElementById("status").innerText =
+        "Αφαιρέθηκαν επιπλέον " + quantity + " τεμάχια.";
+
+      document.getElementById("extraQuantity").value = 1;
+
+    } catch (error) {
+      document.getElementById("status").innerText =
+        "ΣΦΑΛΜΑ: " + error.message;
+
+    } finally {
+      button.disabled = false;
+      button.innerText = "ΕΠΙΠΛΕΟΝ ΑΦΑΙΡΕΣΗ";
+    }
+  }
+
+  function newScan() {
+    document.getElementById("result").style.display = "none";
+
+    currentBarcode = "";
+    currentProduct = null;
+    processing = false;
+
+    document.getElementById("status").innerText =
+      "Έτοιμο για νέα σάρωση.";
+
+    startCameraAgain();
+  }
+
+  async function startCameraAgain() {
+    try {
+      reader = new ZXing.BrowserMultiFormatReader();
+
+      controls = await reader.decodeFromVideoDevice(
+        undefined,
+        "video",
+        async (result) => {
+          if (result && !processing) {
+            processing = true;
+            currentBarcode = result.getText();
+
+            if (controls) controls.stop();
+
+            document.getElementById("status").innerText =
+              "Αφαίρεση 1 τεμαχίου...";
+
+            try {
+              const data = await sendScan(currentBarcode, 1);
+
+              currentProduct = data;
+
+              document.getElementById("description").innerText =
+                data.description;
+
+              document.getElementById("barcode").innerText =
+                currentBarcode;
+
+              document.getElementById("remaining").innerText =
+                data.remaining;
+
+              document.getElementById("result").style.display =
+                "block";
+
+              document.getElementById("status").innerText =
+                "ΕΠΙΤΥΧΗΣ ΑΦΑΙΡΕΣΗ!";
+
+            } catch (error) {
+              document.getElementById("status").innerText =
+                "ΣΦΑΛΜΑ: " + error.message;
+              processing = false;
+            }
+          }
+        }
+      );
+
+    } catch (error) {
+      document.getElementById("status").innerText =
+        "Σφάλμα κάμερας: " + error.message;
+    }
+  }
+
+  function stopScanner() {
+    if (controls) {
+      controls.stop();
+      controls = null;
+    }
+
+    if (reader) {
+      reader.reset();
+    }
+
+    document.getElementById("status").innerText =
+      "Η σάρωση σταμάτησε.";
+  }
+</script>
+
 </body>
 </html>
