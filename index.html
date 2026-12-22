@@ -111,6 +111,9 @@
     <button id="start" onclick="startScanner()">
       ΕΝΑΡΞΗ ΣΑΡΩΣΗΣ
     </button>
+    <button onclick="testConnection()" style="background:#e9edf2;color:#173b65;">
+  ΕΛΕΓΧΟΣ ΣΥΝΔΕΣΗΣ
+</button>
   </div>
 
   <div id="scanner" class="hidden">
@@ -165,7 +168,7 @@
   let currentBarcode = "";
   let currentProduct = null;
 
-  async function sendScan(barcode, quantity) {
+ async function sendScan(barcode, quantity, test = false) {
     const response = await fetch(WORKER_URL, {
       method: "POST",
       headers: {
@@ -174,7 +177,8 @@
       body: JSON.stringify({
         barcode: barcode,
         quantity: quantity,
-        pin: pin
+        pin: pin,
+        test: test
       })
     });
 
@@ -188,7 +192,21 @@
 
     return result;
   }
+async function testConnection() {
+  try {
+    document.getElementById("status").innerText =
+      "Έλεγχος σύνδεσης...";
 
+    const result = await sendScan("", 0, true);
+
+    document.getElementById("status").innerText =
+      result.message;
+
+  } catch (error) {
+    document.getElementById("status").innerText =
+      "ΣΦΑΛΜΑ: " + error.message;
+  }
+}
   async function startScanner() {
     pin = document.getElementById("pin").value.trim();
 
