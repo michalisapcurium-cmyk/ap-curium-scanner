@@ -1,11 +1,14 @@
 
+
 <!DOCTYPE html>
 <html lang="el">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AP CURIUM Scanner</title>
+
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -13,6 +16,7 @@
       text-align: center;
       padding: 20px;
     }
+
     .container {
       max-width: 450px;
       margin: auto;
@@ -20,12 +24,17 @@
       padding: 20px;
       border-radius: 16px;
     }
-    h2 { color: #173b65; }
+
+    h2 {
+      color: #173b65;
+    }
+
     video {
       width: 100%;
       background: black;
       border-radius: 12px;
     }
+
     button {
       width: 100%;
       padding: 16px;
@@ -35,30 +44,61 @@
       font-size: 17px;
       font-weight: bold;
     }
-    #start { background: #173b65; color: white; }
-    #stop { background: #ddd; }
-    #status { font-weight: bold; margin-top: 18px; }
+
+    #start {
+      background: #173b65;
+      color: white;
+    }
+
+    #stop {
+      background: #ddd;
+    }
+
+    #status {
+      font-weight: bold;
+      margin-top: 18px;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
     <h2>AP CURIUM</h2>
     <p>Σύστημα Αποθήκης</p>
+
     <video id="video" playsinline></video>
-    <button id="start" onclick="startScanner()">ΕΝΑΡΞΗ ΣΑΡΩΣΗΣ</button>
-    <button id="stop" onclick="stopScanner()">ΔΙΑΚΟΠΗ</button>
+
+    <button id="start" onclick="startScanner()">
+      ΕΝΑΡΞΗ ΣΑΡΩΣΗΣ
+    </button>
+
+    <button id="stop" onclick="stopScanner()">
+      ΔΙΑΚΟΠΗ
+    </button>
+
     <p id="status">Πάτησε Έναρξη Σάρωσης</p>
   </div>
 
   <script>
     let reader = null;
     let controls = null;
+    let lastScanned = "";
 
     async function startScanner() {
       try {
-        if (!window.ZXing) throw new Error("Δεν φορτώθηκε η βιβλιοθήκη.");
+        if (!window.ZXing) {
+          throw new Error("Δεν φορτώθηκε η βιβλιοθήκη.");
+        }
 
-        reader = new ZXing.BrowserMultiFormatReader();
+        const hints = new Map();
+
+        hints.set(
+          ZXing.DecodeHintType.POSSIBLE_FORMATS,
+          [ZXing.BarcodeFormat.EAN_13]
+        );
+
+        reader = new ZXing.BrowserMultiFormatReader(hints, 300);
 
         document.getElementById("status").innerText =
           "Ενεργοποίηση κάμερας...";
@@ -68,14 +108,21 @@
           "video",
           (result, error) => {
             if (result) {
-              document.getElementById("status").innerText =
-                "Barcode: " + result.getText();
+              const barcode = result.getText();
+
+              if (barcode !== lastScanned) {
+                lastScanned = barcode;
+
+                document.getElementById("status").innerText =
+                  "Barcode: " + barcode;
+              }
             }
           }
         );
 
         document.getElementById("status").innerText =
           "Η κάμερα λειτουργεί. Σκάναρε ένα προϊόν.";
+
       } catch (error) {
         document.getElementById("status").innerText =
           "Σφάλμα: " + error.message;
@@ -87,6 +134,13 @@
         controls.stop();
         controls = null;
       }
+
+      if (reader) {
+        reader.reset();
+      }
+
+      lastScanned = "";
+
       document.getElementById("status").innerText =
         "Η σάρωση σταμάτησε.";
     }
